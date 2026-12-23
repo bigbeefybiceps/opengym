@@ -12,7 +12,7 @@ import { setProgressHighWater, supersetFlowStep, restAfterSet, restOnRecheck, ow
 import { canMoveActiveWorkoutEntry, moveActiveWorkoutEntry } from '../lib/active-workout-order.js'
 import { workoutViewOf, setWorkoutView, WORKOUT_VIEWS, WORKOUT_VIEW_LABEL, WORKOUT_VIEW_ICON } from '../lib/workout-layout.js'
 import { youtubeSearchUrl } from '../lib/youtube.js'
-import { elapsedStart } from '../lib/finish-workout.js'
+import { activeMs } from '../lib/finish-workout.js'
 import Media from '../components/Media.jsx'
 import { startFlow, finishedToday, exerciseDetailSheet, topWeightSheet, plateCalcSheet, finishWorkout, workoutCompleteSheet, confirmSheet, exerciseNoteSheet, sessionNoteSheet, menuSheet, exerciseHistorySheet, addExerciseToActive, swapActiveWorkoutExercise, exerciseRestSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
@@ -68,13 +68,11 @@ function StartChooser() {
 }
 
 /* ---------- elapsed clock (isolated so the workout tree doesn't re-render every second) ---------- */
-function Elapsed({ start }) {
-  const [t, setT] = useState('0:00')
-  useEffect(() => {
-    const tick = () => { const s = Math.floor((Date.now() - start) / 1000); setT(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')) }
-    tick(); const iv = setInterval(tick, 1000); return () => clearInterval(iv)
-  }, [start])
-  return <span>{t}</span>
+function Elapsed({ active }) {
+  const [, tick] = useState(0)
+  useEffect(() => { const iv = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(iv) }, [])
+  const s = Math.floor(activeMs(active) / 1000)
+  return <span>{Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')}</span>
 }
 
 /* ---------- one exercise block (reps: weight×reps · time: a held duration · cardio: duration+speed) ---------- */
@@ -720,7 +718,7 @@ function ActiveWorkout() {
           stopRest(); nav('/home')
         },
       })}><Icon name="xmark" /></button>
-      <div className="whdr-mid"><div className="whdr-name">{A.name}</div><div className="sub"><Elapsed start={elapsedStart(A)} /> · {t('{0} sets', done + '/' + total)}</div></div>
+      <div className="whdr-mid"><div className="whdr-name">{A.name}</div><div className="sub"><Elapsed active={A} /> · {t('{0} sets', done + '/' + total)}</div></div>
       <button className="iconbtn" aria-label={t('Workout options')} title={t('Workout options')} aria-haspopup="dialog" onClick={openViewMenu}><Icon name="more" /></button>
       <button className="iconbtn" style={{ color: 'var(--acc)' }} aria-label={t('Finish')} onClick={finishWorkout}><Icon name="check" /></button>
     </div>

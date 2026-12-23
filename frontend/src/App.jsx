@@ -8,6 +8,7 @@ import { setLang, useLang } from './lib/i18n.js'
 import { setNav } from './lib/nav.js'
 import { initBackButton } from './lib/back.js'
 import { useWakeLock } from './lib/wakelock.js'
+import { clockPaused, setClockRunning } from './lib/finish-workout.js'
 import { startFlow } from './sheets.jsx'
 import Icon from './components/Icon.jsx'
 import TabBar from './components/TabBar.jsx'
@@ -69,6 +70,14 @@ function Shell() {
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
   // bound to the workout, not to the route — checking Stats mid-session keeps the screen on
   useWakeLock(!!S.active && S.keepAwake !== false)
+
+  // The session clock runs only while the workout screen is the one open. Tied to the route, not
+  // to page visibility, so locking the phone or switching apps mid-workout does not stop it.
+  const onWorkout = loc.pathname === '/workout'
+  const clockWrong = !!S.active && clockPaused(S.active) === onWorkout
+  useEffect(() => {
+    if (clockWrong) useStore.getState().update(s => setClockRunning(s.active, onWorkout))
+  }, [clockWrong, onWorkout])
 
   const authed = user || isGuest
   if (!ready && !authed) return (

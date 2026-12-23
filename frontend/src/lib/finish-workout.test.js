@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCompletedWorkout, resumeWorkout, activeMs, elapsedStart } from './finish-workout.js'
+import { buildCompletedWorkout, resumeWorkout, activeMs, clockPaused, setClockRunning } from './finish-workout.js'
 
 describe('completed workout boundary', () => {
   it('builds the same legacy-shaped record doFinishWorkout stores and keeps it visible', () => {
@@ -104,18 +104,9 @@ describe('resuming a finished session', () => {
     expect(a.start + activeMs(a, 102000) - a.start).toBe(5000)
   })
 
-  it('gives a plain now-minus-start clock a fixed point that shows the same total', () => {
-    const a = resumeWorkout(finished, 100000)
-    const from = elapsedStart(a)
-    expect(100000 - from).toBe(3000)
-    expect(102000 - from).toBe(5000)
-    expect(elapsedStart(a)).toBe(from)                 // constant, so the clock cannot drift
-  })
-
   it('measures an ordinary session from its start, as before', () => {
     const a = { start: 1000 }
     expect(activeMs(a, 4000)).toBe(3000)
-    expect(elapsedStart(a)).toBe(1000)
     expect(activeMs(null)).toBe(0)
   })
 
@@ -202,5 +193,40 @@ describe('the week a session was trained in', () => {
   it('adds nothing to a session that never had one', () => {
     const saved = buildCompletedWorkout({ id: 'w', d: '2026-09-21', start: 1, entries: [{ id: 'A', sets: [{ w: 54, r: 8, done: true }] }] }, { end: 2 })
     expect('wk' in saved).toBe(false)
+  })
+})
+
+describe('pausing the session clock', () => {
+  it('leaves out the time spent on other screens', () => {
+    const a = { start: 1000 }
+    setClockRunning(a, false, 4000)
+    expect(clockPaused(a)).toBe(true)
+    expect(activeMs(a, 90000)).toBe(3000)
+    setClockRunning(a, true, 100000)
+    expect(clockPaused(a)).toBe(false)
+    expect(activeMs(a, 102000)).toBe(5000)
+    setClockRunning(a, false, 103000)
+    expect(activeMs(a, 999000)).toBe(6000)
+  })
+
+  it('does nothing when it is already in that state', () => {
+    const a = { start: 1000 }
+    setClockRunning(a, true, 4000)
+    expect(a).toEqual({ start: 1000 })
+    setClockRunning(a, false, 4000)
+    setClockRunning(a, false, 9000)
+    expect(activeMs(a, 9000)).toBe(3000)
+    expect(() => setClockRunning(null, false)).not.toThrow()
+  })
+
+  it('works on a reopened session, and stays out of the saved workout', () => {
+    const w = { id: 'w', d: '2026-12-23', start: 1000, end: 4000, entries: [{ id: 'A', sets: [{ w: 1, r: 1, done: true }] }] }
+    const a = resumeWorkout(w, 50000)
+    setClockRunning(a, false, 52000)
+    expect(activeMs(a, 90000)).toBe(5000)
+    const saved = buildCompletedWorkout(a, { end: a.start + activeMs(a, 90000) })
+    expect(saved.end - saved.start).toBe(5000)
+    expect('clock' in saved).toBe(false)
+    expect(activeMs(resumeWorkout(saved, 95000), 95000)).toBe(5000)
   })
 })

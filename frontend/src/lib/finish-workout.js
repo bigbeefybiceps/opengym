@@ -108,20 +108,25 @@ export function resumeWorkout(w, now = Date.now()) {
   }
 }
 
-/** How long this session has actually been open, across a reopen. */
+/* ============================ the session clock ============================
+   The clock runs while the workout screen is the one open in the app, and stops while you are
+   on another screen (Home, Stats, Plan…). Leaving the app altogether is not leaving the
+   workout: nothing fires then, so the clock carries on by itself.
+
+   `clock` appears on a session the first time it is paused: `ms` is what had been counted by
+   then, `at` is when counting started again, or null while it is stopped. */
+
+/** How long this session has actually been trained, across pauses and a reopen. */
 export function activeMs(active, now = Date.now()) {
   if (!active) return 0
-  return active.resumed
-    ? active.resumed.ms + Math.max(0, now - active.resumed.at)
-    : Math.max(0, now - active.start)
+  const from = active.clock || active.resumed || { ms: 0, at: active.start }
+  return from.at == null ? from.ms : from.ms + Math.max(0, now - from.at)
 }
 
-/**
- * The `start` a plain now-minus-start clock needs in order to show activeMs.
- *
- * Constant for the life of the session — both halves of it are fixed once — so the header's
- * ticking clock reads from it without drifting.
- */
-export const elapsedStart = active => (active?.resumed
-  ? active.resumed.at - active.resumed.ms
-  : active?.start)
+export const clockPaused = active => !!active?.clock && active.clock.at == null
+
+/** Stop or restart the clock on a session draft. Doing either twice changes nothing. */
+export function setClockRunning(active, running, now = Date.now()) {
+  if (!active || clockPaused(active) !== running) return
+  active.clock = { ms: activeMs(active, now), at: running ? now : null }
+}
